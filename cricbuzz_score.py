@@ -1,56 +1,54 @@
-from playwright.sync_api import sync_playwright, TimeoutError
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError
+
+URL = "https://www.cricbuzz.com/"
+
+SELECTOR = 'a.bg-cbWhite[href*="/live-cricket-scores/151217/"]'
+
+SCREENSHOT = Path(__file__).parent / "score.png"
 
 with sync_playwright() as p:
 
-    browser = p.chromium.launch(headless=False)
-
-    page = browser.new_page(
-        viewport={"width": 1280, "height": 720}
+    browser = p.chromium.launch(
+        channel="chrome",
+        headless=False
     )
 
+    page = browser.new_page()
+
     try:
-        page.goto(
-            "https://www.cricbuzz.com/",
-            wait_until="domcontentloaded",
-            timeout=60000
+        page.goto(URL, wait_until="domcontentloaded")
+
+        score_element = page.locator(SELECTOR).first
+
+        score_element.wait_for(
+            state="visible",
+            timeout=30000
         )
 
-        print("Page title:", page.title())
+        score = score_element.inner_text()
+
+        print("\nCRICBUZZ CRICKET SCORE")
+        print("-" * 40)
+        print(score)
+        print("-" * 40)
+
+        page.screenshot(path=str(SCREENSHOT))
+
+        print("Screenshot saved:", SCREENSHOT)
+
+    except TimeoutError as e:
+        print("Timeout Error:", e)
         print("Page URL:", page.url)
+        print("Page Title:", page.title())
 
-        if "Access Denied" in page.title():
-            print("Website access denied.")
-            page.screenshot(path="debug.png")
+        page.screenshot(
+            path=str(SCREENSHOT.parent / "debug.png")
+        )
 
-        else:
-            selector = "span.font-medium.text-cbTxtPrim.truncate"
-
-            page.wait_for_selector(selector, timeout=30000)
-
-            scores = page.locator(selector).all_inner_texts()
-
-            valid_scores = [
-                score.strip()
-                for score in scores
-                if score.strip()
-            ]
-
-            if valid_scores:
-                print("\nCricket Scores:")
-
-                for score in valid_scores:
-                    print(score)
-
-                page.screenshot(path="score.png")
-                print("Screenshot saved as score.png")
-
-            else:
-                print("No scores available.")
-
-    except TimeoutError:
-        print("Timeout: Score element not found.")
-        page.screenshot(path="debug.png")
         print("Debug screenshot saved.")
 
     finally:
         browser.close()
+        
